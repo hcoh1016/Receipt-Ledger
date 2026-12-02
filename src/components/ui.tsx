@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 export const colors = { ink: '#192D29', muted: '#687C75', green: '#226B53', pale: '#E9F2ED', paper: '#F6F8F5', line: '#DCE5DF', red: '#AE4039' };
 export const money = (n: number) => `${n.toLocaleString('ko-KR')}원`;
@@ -11,11 +11,22 @@ export function Button({ title, onPress, secondary = false, disabled = false, te
 }) {
   return <Pressable accessibilityRole="button" accessibilityState={{ disabled }} testID={testID} disabled={disabled} onPress={onPress} style={({ pressed }) => [s.button, secondary && s.secondary, { opacity: disabled ? .45 : pressed ? .75 : 1 }]}><Text style={[s.buttonText, secondary && { color: colors.green }]}>{title}</Text></Pressable>;
 }
-export function Field({ label, error, ...props }: TextInputProps & {
+export function Field({ label, error, value, onChangeText, ...props }: TextInputProps & {
   label: string;
   error?: string;
 }) {
-  return <View style={{ gap: 7, flexGrow: 1 }}><Text style={s.label}>{label}</Text><TextInput accessibilityLabel={label} placeholderTextColor="#81938B" {...props} style={[s.input, props.multiline && { minHeight: 90, textAlignVertical: 'top' }, !!error && { borderColor: colors.red }, props.style]} />{error && <Text accessibilityLiveRegion="polite" style={s.error}>{error}</Text>}</View>;
+  const input = useRef<TextInput>(null);
+  const initialValue = useRef(value ?? props.defaultValue ?? '');
+  const nativeValue = useRef(initialValue.current);
+  // Let the native IME retain its composing text. Synchronize only external
+  // changes (e.g. reset), not the same value echoed by an onChangeText update.
+  useEffect(() => {
+    if (value !== undefined && value !== nativeValue.current) {
+      nativeValue.current = value;
+      input.current?.setNativeProps({ text: value });
+    }
+  }, [value]);
+  return <View style={{ gap: 7, flexGrow: 1 }}><Text style={s.label}>{label}</Text><TextInput ref={input} accessibilityLabel={label} placeholderTextColor="#81938B" {...props} defaultValue={initialValue.current} onChangeText={text => { nativeValue.current = text; onChangeText?.(text); }} style={[s.input, props.multiline && { minHeight: 90, textAlignVertical: 'top' }, !!error && { borderColor: colors.red }, props.style]} />{error && <Text accessibilityLiveRegion="polite" style={s.error}>{error}</Text>}</View>;
 }
 export function Notice({ text, error = false }: {
   text: string;
